@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tanitani-online",
+  "account_id": "29e8147b038f41c70d09648c0058e1d0",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/__forms.html", "/admin/config.yml", "/admin/", "/admin/index.html"]
+  },
+  "vars": {
+    "PUBLIC_ORIGIN": "https://tanitani-online.tanitani-next.workers.dev",
+    "GITHUB_REPO": "halacsy/tanitani-online",
+    "LEGACY_MEDIA_ORIGIN": "https://www.tani-tani.info"
+  },
+  "d1_databases": [
+    {
+      "binding": "FEEDBACK_DB",
+      "database_name": "tanitani-feedback",
+      "database_id": "a02373d5-dc9b-4f69-83cd-c40605a040fd"
+    }
+  ],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "tanitani-online"
+    }
+  ]
+}

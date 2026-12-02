@@ -1,6 +1,8 @@
 import { getAllArticles } from '@/lib/content'
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site'
 
+export const dynamic = 'force-static'
+
 function xml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
