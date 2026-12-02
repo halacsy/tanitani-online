@@ -28,6 +28,7 @@
   "dependencies": {
     "@tailwindcss/typography": "^0.5.19",
     "gray-matter": "^4.0.3",
+    "jose": "^6.2.19",
     "js-yaml": "^5.5.0",
     "marked": "^18.0.0",
     "next": "16.4.6",

@@ -1,6 +1,7 @@
 import nextWorker from '../.open-next/worker.js'
 import routes from '../.open-next/article-slugs.json' with { type: 'json' }
 import { comparableSlug } from '../lib/slug.mjs'
+import { handleGitHub } from './github.mjs'
 import { handleAuth } from './auth.mjs'
 import { handleFeedback, retryNotifications } from './feedback.mjs'
 import { handleAdminAssets } from './admin.mjs'
@@ -12,6 +13,8 @@ const worker = {
     const url = new URL(request.url)
     const auth = await handleAuth(request, env)
     if (auth) return auth
+    const github = await handleGitHub(request, env)
+    if (github) return github
     const feedback = await handleFeedback(request, env, ctx)
     if (feedback) return feedback
     const admin = await handleAdminAssets(request, env)

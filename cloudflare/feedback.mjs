@@ -110,7 +110,7 @@ export async function handleFeedback(request, env, ctx) {
   if (request.method !== 'GET') return privateResponse(null, { status: 405 })
   const session = await editorSession(request, env)
   if (!session) {
-    return privateResponse('<!doctype html><meta charset="utf-8"><title>Visszajelzés</title><a href="/auth?returnTo=/admin/feedback">GitHub</a>',
+    return privateResponse('<!doctype html><meta charset="utf-8"><title>Visszajelzés</title><a href="/auth?returnTo=/admin/feedback">Google</a>',
       { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
   }
   const page = Math.max(0, Math.min(10000, Number.parseInt(url.searchParams.get('page') || '0', 10) || 0))
@@ -121,7 +121,7 @@ export async function handleFeedback(request, env, ctx) {
 <pre>${escapeHtml(item.message)}</pre><small>${escapeHtml(item.notification_status)}</small></article>`).join('')
   return privateResponse(`<!doctype html><html lang="hu"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Visszajelzés</title>
 <style>body{font:16px system-ui;max-width:960px;margin:32px auto;padding:16px}article{border-bottom:1px solid #ccc;padding:24px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}p{overflow-wrap:anywhere}nav{display:flex;gap:24px}</style>
-<nav><a href="/admin/">Taní-tani Admin</a><a href="/auth/logout">GitHub</a></nav><h1>Visszajelzés</h1>${items}
+<nav><a href="/admin/">Taní-tani Admin</a><a href="/auth/logout">Kijelentkezés</a></nav><h1>Visszajelzés</h1>${items}
 <nav>${page > 0 ? `<a href="?page=${page - 1}">←</a>` : ''}${results.length > 50 ? `<a href="?page=${page + 1}">→</a>` : ''}</nav></html>`,
   { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" } })
 }

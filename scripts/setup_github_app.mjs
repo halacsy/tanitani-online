@@ -15,15 +15,14 @@ const repo = await repoResponse.json()
 const manifest = {
   name: 'Tani-tani Online CMS', url: `${origin}/admin/`, public: false,
   redirect_url: `http://127.0.0.1:${port}/callback`,
-  callback_urls: [`${origin}/auth/callback`],
   hook_attributes: { url: origin, active: false },
-  default_permissions: { contents: 'write', pull_requests: 'write', statuses: 'read' },
+  default_permissions: { contents: 'write', pull_requests: 'write', issues: 'write', statuses: 'read' },
   default_events: [],
 }
 
 async function storeSecrets(values) {
   await new Promise((resolve, reject) => {
-    const child = spawn('npx', ['wrangler', 'secret', 'bulk'], { stdio: ['pipe', 'inherit', 'inherit'] })
+    const child = spawn('npx', ['wrangler', 'versions', 'secret', 'bulk'], { stdio: ['pipe', 'inherit', 'inherit'] })
     child.stdin.end(JSON.stringify(values))
     child.on('error', reject)
     child.on('exit', code => code === 0 ? resolve() : reject(new Error('Secret storage failed')))
@@ -58,7 +57,8 @@ const server = http.createServer(async (request, response) => {
       if (candidate.owner?.login !== 'halacsy') throw new Error('Unexpected GitHub App owner')
       app = candidate
     }
-    await storeSecrets({ GITHUB_CLIENT_ID: app.client_id, GITHUB_CLIENT_SECRET: app.client_secret })
+    if (!app.id || !app.pem) throw new Error('Missing GitHub App credentials')
+    await storeSecrets({ GITHUB_APP_ID: String(app.id), GITHUB_PRIVATE_KEY: app.pem })
     console.log(`GitHub App configured: ${app.html_url}`)
     const install = new URL(`${app.html_url}/installations/new`)
     install.searchParams.set('suggested_target_id', String(app.owner.id))

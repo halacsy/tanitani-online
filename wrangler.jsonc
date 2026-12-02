@@ -11,7 +11,7 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": ["/__forms.html", "/admin/config.yml", "/admin/", "/admin/index.html"]
+    "run_worker_first": ["/__forms.html", "/admin", "/admin/*", "/auth", "/auth/*", "/api/github/*"]
   },
   "vars": {
     "PUBLIC_ORIGIN": "https://tanitani-online.tanitani-next.workers.dev",
