@@ -1,6 +1,12 @@
 import { notFound, redirect } from 'next/navigation'
-import { getArticleBySlug } from '@/lib/content'
-import { getCurrentPageHref, getArchivePageBySlug } from '@/lib/pages'
+import { getAllArticles, getArticleBySlug } from '@/lib/content'
+import { getAllArchivePages, getCurrentPageHref, getArchivePageBySlug } from '@/lib/pages'
+
+export const generateStaticParams = process.env.CLOUDFLARE_BUILD ? () => {
+  const records = [...getAllArticles(), ...getAllArchivePages()]
+  return [...new Set(records.map(record => record.slug).filter(slug => !slug.includes('/')))]
+    .map(legacy => ({ legacy }))
+} : undefined
 
 interface Props {
   params: Promise<{ legacy: string }>

@@ -1,0 +1,33 @@
+name: Cloudflare
+
+on:
+  push:
+    branches: [main, 'cms/**', codex/cloudflare-trial]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: write
+
+concurrency:
+  group: cloudflare-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: node scripts/cloudflare_ci.mjs pending
+      - run: npm ci
+      - run: node scripts/cloudflare_ci.mjs
+      - if: failure()
+        run: node scripts/cloudflare_ci.mjs failure
