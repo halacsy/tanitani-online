@@ -73,7 +73,7 @@ const server = http.createServer(async (request, response) => {
 })
 
 server.on('error', error => { console.error(error.code); process.exitCode = 1 })
-server.listen(0, '127.0.0.1', () => {
+server.listen(Number(process.env.TANITANI_SETUP_PORT || 0), '127.0.0.1', () => {
   port = server.address().port
   manifest.redirect_url = `http://127.0.0.1:${port}/callback`
   console.log(`GitHub App setup: http://127.0.0.1:${port}/setup`)
