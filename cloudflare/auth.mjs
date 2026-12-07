@@ -115,21 +115,30 @@ export async function handleAuth(request, env, fetcher = fetch, verificationKey 
   if (!state || !code || state.state !== url.searchParams.get('state')) return privateResponse('invalid_oauth_state', { status: 400 })
   const headers = new Headers()
   headers.append('Set-Cookie', setCookie(stateCookie, '', 0))
+  let stage = 'exchange'
   try {
-    const result = await fetcher('https://oauth2.googleapis.com/token', { method: 'POST', redirect: 'error',
+    const result = await fetcher('https://oauth2.googleapis.com/token', { method: 'POST', redirect: 'manual',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
         code, code_verifier: state.verifier, grant_type: 'authorization_code', redirect_uri: `${origin}/auth/callback/` }),
     })
-    if (!result.ok) return privateResponse('not_authorized', { status: 403, headers })
+    if (!result.ok) {
+      const failure = await result.json().catch(() => ({}))
+      const reason = ['invalid_grant', 'invalid_client', 'unauthorized_client', 'invalid_request'].includes(failure.error) ? failure.error : 'token_exchange_failed'
+      console.warn('google_auth_failed', reason)
+      return privateResponse('not_authorized', { status: 403, headers })
+    }
     const { id_token: idToken } = await result.json()
+    stage = 'verify'
     const { payload } = await jwtVerify(idToken, verificationKey, { algorithms: ['RS256'],
       issuer: ['https://accounts.google.com', 'accounts.google.com'], audience: env.GOOGLE_CLIENT_ID,
       requiredClaims: ['sub', 'email', 'email_verified', 'nonce', 'exp', 'iat'],
     })
     if ((payload.azp && payload.azp !== env.GOOGLE_CLIENT_ID) || payload.nonce !== state.nonce || payload.email_verified !== true || !allowedEmail(payload.email, env)) {
+      console.warn('google_auth_failed', { nonceMatches: payload.nonce === state.nonce, emailVerified: payload.email_verified === true, emailAllowed: allowedEmail(payload.email, env), authorizedParty: !payload.azp || payload.azp === env.GOOGLE_CLIENT_ID })
       return privateResponse('not_authorized', { status: 403, headers })
     }
+    stage = 'session'
     const duration = 28800
     const session = { kind: 'session', email: payload.email.toLowerCase(), sub: payload.sub,
       sessionId: crypto.randomUUID(), expires: Date.now() + duration * 1000 }
@@ -139,5 +148,10 @@ export async function handleAuth(request, env, fetcher = fetch, verificationKey 
       return privateResponse(null, { status: 303, headers })
     }
     return cmsResponse(session, env, headers)
-  } catch { return privateResponse('not_authorized', { status: 403, headers }) }
+  } catch (error) {
+    const code = /^ERR_(?:JWT|JWS|JWKS|JOSE)_[A-Z_]+$/.test(error?.code || '') ? error.code : 'verification_failed'
+    const claim = ['aud', 'iss', 'sub', 'nonce', 'email', 'email_verified', 'iat', 'exp'].includes(error?.claim) ? error.claim : undefined
+    console.warn('google_auth_failed', { code, claim, stage, type: ['TypeError', 'Error', 'DOMException', 'SyntaxError', 'ReferenceError', 'NotSupportedError', 'DataError'].includes(error?.name) ? error.name : 'other' })
+    return privateResponse('not_authorized', { status: 403, headers })
+  }
 }

@@ -102,10 +102,13 @@ test('Google callback verifies signature, expiry, issuer, audience, nonce, verif
   assert.equal((await handleAuth(await callbackRequest(), baseEnv, async () => Response.json({ id_token: forged }), publicKey)).status, 403)
   const fetcher = async (url, options) => {
     assert.equal(url, 'https://oauth2.googleapis.com/token')
+    assert.equal(options.redirect, 'manual')
     assert.equal(options.body.get('code_verifier'), 'test-verifier')
     assert.equal(options.body.get('redirect_uri'), `${origin}/auth/callback/`)
     return Response.json({ id_token: await googleToken() })
   }
+  const redirected = await handleAuth(await callbackRequest(), baseEnv, async () => new Response(null, { status: 302, headers: { Location: 'https://attacker.example' } }), publicKey)
+  assert.equal(redirected.status, 403)
   const response = await handleAuth(await callbackRequest(), baseEnv, fetcher, publicKey)
   assert.equal(response.status, 200)
   const html = await response.text()
@@ -146,7 +149,7 @@ test('GitHub App issues short-lived credentials narrowed to this repository, nev
   assert.equal(await installationToken(env, fetcher), 'installation-secret')
   assert.equal(calls.length, 2)
   assert.deepEqual(JSON.parse(calls[1].options.body).repositories, ['tanitani-online'])
-  assert.equal(calls[0].options.redirect, 'error')
+  assert.equal(calls[0].options.redirect, 'manual')
 })
 
 test('GitHub proxy requires both Google session and its CMS token; confines paths, headers and pagination', async () => {

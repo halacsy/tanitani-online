@@ -14,12 +14,12 @@ export async function installationToken(env, fetcher = fetch) {
   const jwt = await new SignJWT({}).setProtectedHeader({ alg: 'RS256' })
     .setIssuer(String(env.GITHUB_APP_ID)).setIssuedAt(now - 60).setExpirationTime(now + 540).sign(key)
   const headers = { Authorization: `Bearer ${jwt}`, Accept: 'application/vnd.github+json', 'User-Agent': 'tanitani-cms' }
-  const installation = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPO}/installation`, { headers, redirect: 'error' })
+  const installation = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPO}/installation`, { headers, redirect: 'manual' })
   if (!installation.ok) throw new Error('GitHub installation unavailable')
   const { id } = await installation.json()
   if (!Number.isSafeInteger(id)) throw new Error('Invalid installation')
   const response = await fetcher(`https://api.github.com/app/installations/${id}/access_tokens`, {
-    method: 'POST', redirect: 'error', headers: { ...headers, 'Content-Type': 'application/json' },
+    method: 'POST', redirect: 'manual', headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({ repositories: [env.GITHUB_REPO.split('/')[1]],
       permissions: { contents: 'write', pull_requests: 'write', issues: 'write', statuses: 'read' } }),
   })
