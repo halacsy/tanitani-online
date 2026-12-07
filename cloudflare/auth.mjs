@@ -80,7 +80,7 @@ else window.location.replace('/admin/');
 
 export async function handleAuth(request, env, fetcher = fetch, verificationKey = googleKeys) {
   const url = new URL(request.url)
-  if (!['/auth', '/auth/session', '/auth/logout', '/auth/callback'].includes(url.pathname)) return null
+  if (!['/auth', '/auth/session', '/auth/logout', '/auth/callback', '/auth/callback/'].includes(url.pathname)) return null
   if (request.method !== 'GET') return privateResponse(null, { status: 405, headers: { Allow: 'GET' } })
   const origin = new URL(env.PUBLIC_ORIGIN).origin
   if (url.origin !== origin) return privateResponse(null, { status: 403 })
@@ -105,7 +105,7 @@ export async function handleAuth(request, env, fetcher = fetch, verificationKey 
     const challenge = encode(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(verifier))))
     const sealed = await seal({ kind: 'oauth', state, nonce, verifier, returnTo, expires: Date.now() + 600000 }, env.SESSION_SECRET)
     const target = new URL('https://accounts.google.com/o/oauth2/v2/auth')
-    target.search = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: `${origin}/auth/callback`,
+    target.search = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: `${origin}/auth/callback/`,
       response_type: 'code', scope: 'openid email', state, nonce, code_challenge: challenge,
       code_challenge_method: 'S256', prompt: 'select_account' }).toString()
     return privateResponse(null, { status: 302, headers: { Location: target.href, 'Set-Cookie': setCookie(stateCookie, sealed, 600) } })
@@ -119,7 +119,7 @@ export async function handleAuth(request, env, fetcher = fetch, verificationKey 
     const result = await fetcher('https://oauth2.googleapis.com/token', { method: 'POST', redirect: 'error',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
-        code, code_verifier: state.verifier, grant_type: 'authorization_code', redirect_uri: `${origin}/auth/callback` }),
+        code, code_verifier: state.verifier, grant_type: 'authorization_code', redirect_uri: `${origin}/auth/callback/` }),
     })
     if (!result.ok) return privateResponse('not_authorized', { status: 403, headers })
     const { id_token: idToken } = await result.json()

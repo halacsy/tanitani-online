@@ -31,7 +31,7 @@ async function editorRequest(path, options = {}, claims = {}) {
 async function callbackRequest(stateOverrides = {}, queryState = 'test-state') {
   const state = await seal({ kind: 'oauth', state: 'test-state', nonce: 'test-nonce', verifier: 'test-verifier',
     returnTo: null, expires: Date.now() + 60000, ...stateOverrides }, secret)
-  return new Request(`${origin}/auth/callback?code=test-code&state=${queryState}`, {
+  return new Request(`${origin}/auth/callback/?code=test-code&state=${queryState}`, {
     headers: { Cookie: `__Host-tanitani-oauth=${state}` },
   })
 }
@@ -72,7 +72,7 @@ test('Google authorization binds state, nonce and PKCE to an encrypted secure co
   assert.equal(target.origin, 'https://accounts.google.com')
   assert.equal(target.searchParams.get('scope'), 'openid email')
   assert.equal(target.searchParams.get('code_challenge_method'), 'S256')
-  assert.equal(target.searchParams.get('redirect_uri'), `${origin}/auth/callback`)
+  assert.equal(target.searchParams.get('redirect_uri'), `${origin}/auth/callback/`)
   assert.match(response.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Lax/)
   const state = await unseal(response.headers.get('set-cookie').split(';')[0].split('=')[1], secret, 'oauth')
   assert.equal(state.state, target.searchParams.get('state'))
@@ -103,7 +103,7 @@ test('Google callback verifies signature, expiry, issuer, audience, nonce, verif
   const fetcher = async (url, options) => {
     assert.equal(url, 'https://oauth2.googleapis.com/token')
     assert.equal(options.body.get('code_verifier'), 'test-verifier')
-    assert.equal(options.body.get('redirect_uri'), `${origin}/auth/callback`)
+    assert.equal(options.body.get('redirect_uri'), `${origin}/auth/callback/`)
     return Response.json({ id_token: await googleToken() })
   }
   const response = await handleAuth(await callbackRequest(), baseEnv, fetcher, publicKey)
