@@ -20,7 +20,33 @@ forrás, a webhely azonban kizárólag adatminimalizált, publikus exportot hasz
 ## Technológia és kiadás
 
 - Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4.
-- A production buildet a `netlify.toml` szerinti Netlify Next.js plugin készíti.
+- Az új Cloudflare-példány: `https://tanitani-online.tanitani-next.workers.dev`.
+  Ez külön önkéntes projekt a személyes Cloudflare-fiókban, nem BPS-projekt.
+  A DNS-t a felhasználó 2026. december 10-i utasítása szerint most nem állítjuk
+  át. Imrének e-mailt ne küldj külön, új utasítás nélkül.
+- A Cloudflare-buildet az OpenNext adapter készíti (`npm run cloudflare:build`),
+  a kiadás `npm run cloudflare:deploy`. Ne helyettesítsd nyers `wrangler deploy`
+  paranccsal: az OpenNext előrenderelési cache-ét is fel kell tölteni.
+- A `.github/workflows/cloudflare.yml` a `main` ágat a stabil workers.dev címre,
+  a `cms/**` és `codex/cloudflare-trial` ágakat külön előnézetre adja ki.
+  A CMS státuszkontextusa `cloudflare/tanitani-online`. A próbaoldal továbbra is
+  noindex, a Google Analytics letiltva; ezt DNS-átállás nélkül ne oldd fel.
+- A régi `netlify.toml` és a Netlify-kompatibilis admin-forráskonfiguráció
+  megmarad. Aktív Netlify-integráció esetén egy main commit ott is buildelhet.
+- A Cloudflare-admin Google OAuth-belépést és pontos `ADMIN_EMAILS`
+  engedélylistát használ. A Decap GitHub-proxy mögött a kizárólag
+  `halacsy/tanitani-online` repositoryra telepített GitHub App áll; a privát
+  kulcs és az installation token soha nem kerülhet a böngészőbe.
+  A Google callback végi perjel kötelező: `/auth/callback/`.
+- Az űrlap D1-be ment; a védett lista `/admin/feedback`. Az e-mail-értesítés
+  még nincs bekapcsolva: a címzettek beállítva, hitelesített feladó és küldő
+  szükséges. A sikeres tárolást ne nevezd sikeres e-mail-kézbesítésnek.
+- A 60 MB-os `nyomor_szelen.ppt` jelenleg az eredeti szerverre irányít;
+  `ARCHIVE_MEDIA` R2 binding nélkül a régi tárhelyet nem szabad megszüntetni.
+- Várható új költség az ingyenes kereteken belül 0 USD/hó; fizetős csomag,
+  R2 vagy levélküldő aktiválása nincs benne a jelenlegi feladatban. A kvóták
+  fiókszinten közösek. Árakat mindig aktuális szolgáltatói forrásból ellenőrizz;
+  a költségtáblát és az ismert korlátokat a `README.md` tartalmazza.
 - A production domain alapértelmezetten `https://www.tani-tani.info`; más hostnál
   állítsd be a `NEXT_PUBLIC_SITE_URL` környezeti változót.
 - Google Analytics (#5): a `NEXT_PUBLIC_GA_MEASUREMENT_ID` környezeti változó
