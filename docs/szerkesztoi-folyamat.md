@@ -26,7 +26,7 @@ tartalommal.
 
 - A szerkesztőben a jobb oldali élő előnézet azonnal mutatja a cikket a
   publikus oldal kinézetével (`public/admin/preview.js`).
-- A pull requesthez a Netlify külön **Deploy Preview** címet épít. Amint elkészül,
+- A `cms/**` ághoz a Cloudflare GitHub Actions workflow külön előnézeti címet épít. Amint elkészül,
   a szerkesztő fejlécében aktívvá válik az **Előnézet megtekintése** gomb, és a
   teljes oldal végigjárható a piszkozattal együtt.
 - Az előnézeti build a saját címét használja kanonikus URL-ként, és a
@@ -35,13 +35,16 @@ tartalommal.
 ## Ki mit tehet
 
 - Belépni és menteni az tud, akinek a `halacsy/tanitani-online` repositoryhoz
-  írási (`write`) jogosultsága van; a belépés GitHub-fiókkal, a Netlify OAuth
-  szolgáltatásán keresztül történik.
+  írási (`write`) jogosultsága van a régi Netlify-változaton. Az új Cloudflare-admin
+  Google-belépést és külön e-mail-engedélylistát használ; ott GitHub-fiók nem kell,
+  a repository-műveleteket a szerveroldali GitHub App végzi.
 - Publikálni ugyanez a kör tud. Ha a publikálást szűkíteni kell, a GitHubon a
   `main` ágra kell védelmi szabályt (branch protection) tenni; ilyenkor a
   **Publikálás most** gomb hibát ad, és a pull requestet a GitHubon kell
   jóváhagyni és egyesíteni.
-- A `main` ágra került változást a Netlify automatikusan kiadja.
+- A `main` ágra került változást a Cloudflare workflow a stabil workers.dev
+  címre adja ki. A DNS nem változik. Ha a régi Netlify-integráció még aktív,
+  ott is indulhat build. A Cloudflare-állapot és a költségek a [README-ben](../README.md) vannak.
 
 ## Ha elakad egy piszkozat
 
