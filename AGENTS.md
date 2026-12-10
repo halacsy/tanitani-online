@@ -40,7 +40,11 @@ forrás, a webhely azonban kizárólag adatminimalizált, publikus exportot hasz
   A Google callback végi perjel kötelező: `/auth/callback/`.
 - Az űrlap D1-be ment; a védett lista `/admin/feedback`. Az e-mail-értesítés
   még nincs bekapcsolva: a címzettek beállítva, hitelesített feladó és küldő
-  szükséges. A sikeres tárolást ne nevezd sikeres e-mail-kézbesítésnek.
+  szükséges. A kiválasztott kis forgalmú küldő Brevo Free; `BREVO_API_KEY`
+  és `MAIL_FROM` titok kell, a feladó ellenőrzése e-mailben történhet.
+  Saját domain hitelesítése helyett átmenetileg a Brevo saját küldődomainje
+  használható, DNS-módosítás nélkül. A sikeres tárolást vagy szolgáltatói
+  átvételt ne nevezd igazolt postaládai e-mail-kézbesítésnek.
 - A 60 MB-os `nyomor_szelen.ppt` jelenleg az eredeti szerverre irányít;
   `ARCHIVE_MEDIA` R2 binding nélkül a régi tárhelyet nem szabad megszüntetni.
 - Várható új költség az ingyenes kereteken belül 0 USD/hó; fizetős csomag,

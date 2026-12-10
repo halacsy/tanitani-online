@@ -37,7 +37,7 @@ async function limitedBody(request) {
 }
 
 export async function notifyFeedback(env, id, fetcher = fetch) {
-  if (!env.MAIL_FROM || !env.MAIL_TO || (!env.EMAIL && !env.RESEND_API_KEY)) return false
+  if (!env.MAIL_FROM || !env.MAIL_TO || (!env.EMAIL && !env.BREVO_API_KEY && !env.RESEND_API_KEY)) return false
   const item = await env.FEEDBACK_DB.prepare(
     'UPDATE feedback SET notification_status = ?, notification_attempts = notification_attempts + 1, notification_started_at = ? WHERE id = ? AND notification_status = ? AND (notification_attempts < 5 OR notification_started_at < ?) RETURNING *',
   ).bind('sending', Date.now(), id, 'pending', Date.now() - 3600000).first()
@@ -48,6 +48,16 @@ export async function notifyFeedback(env, id, fetcher = fetch) {
       replyTo: item.email }
     if (env.EMAIL) {
       await env.EMAIL.send(message)
+    } else if (env.BREVO_API_KEY) {
+      const response = await fetcher('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15000),
+        headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender: { email: message.from, name: 'Taní-tani' },
+          to: message.to.map(email => ({ email })), subject: message.subject,
+          textContent: message.text, replyTo: { email: message.replyTo },
+          headers: { IdempotencyKey: id } }),
+      })
+      if (!response.ok || !(await response.json()).messageId) throw new Error('mail_send_failed')
     } else {
       const response = await fetcher('https://api.resend.com/emails', {
         method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`,

@@ -235,6 +235,34 @@ test('failed email delivery stays queued and concurrent retries send only once',
   store.db.close()
 })
 
+test('Brevo sends to both configured editors and retains failed notifications for retry', async () => {
+  const store = database()
+  const id = crypto.randomUUID()
+  store.db.prepare('INSERT INTO feedback(id,created_at,name,email,message,page) VALUES(?,?,?,?,?,?)')
+    .run(id, Date.now(), '', 'editor@example.invalid', 'Visszajelzés', origin)
+  const env = { ...baseEnv, FEEDBACK_DB: store, MAIL_FROM: 'test@example.invalid',
+    MAIL_TO: '["editor@example.invalid","other@example.invalid"]', BREVO_API_KEY: 'test-key' }
+  for (const response of [new Response(null, { status: 429 }), Response.json({}),
+    new Response(null, { status: 307, headers: { Location: 'https://attacker.example' } })]) {
+    assert.equal(await notifyFeedback(env, id, async () => response), false)
+    assert.equal(store.db.prepare('SELECT notification_status AS s FROM feedback').get().s, 'pending')
+  }
+  assert.equal(await notifyFeedback(env, id, async (url, options) => {
+    assert.equal(url, 'https://api.brevo.com/v3/smtp/email')
+    assert.equal(options.redirect, 'manual')
+    assert.equal(options.headers['api-key'], 'test-key')
+    const message = JSON.parse(options.body)
+    assert.deepEqual(message.to, [{ email: 'editor@example.invalid' }, { email: 'other@example.invalid' }])
+    assert.deepEqual(message.sender, { email: 'test@example.invalid', name: 'Taní-tani' })
+    assert.deepEqual(message.replyTo, { email: 'editor@example.invalid' })
+    assert.equal(message.textContent, `\neditor@example.invalid\n${origin}\n\nVisszajelzés`)
+    assert.equal(message.headers.IdempotencyKey, id)
+    return Response.json({ messageId: 'provider-message-id' }, { status: 201 })
+  }), true)
+  assert.equal(store.db.prepare('SELECT notification_status AS s FROM feedback').get().s, 'sent')
+  store.db.close()
+})
+
 test('public inbox requests never read feedback records', async () => {
   const response = await handleFeedback(new Request(`${origin}/admin/feedback`), baseEnv, {})
   assert.equal(response.headers.get('cache-control'), 'no-store')

@@ -28,6 +28,14 @@ Két nyitott feladat:
    példányon van. A régi tárhely megszüntetése előtt ezt az egy fájlt is át
    kell tenni, például R2-be; a Worker R2-kiszolgálásra fel van készítve.
 
+A 2026. december 10-i távoli ellenőrzés mind a 4778 helyi médiafájlt
+elérte: 4777 közvetlenül az új példányról, a fenti PPT átirányítással.
+A médiakatalógus további 9 állománya már a régi szerveren is 404 volt;
+ezekre nincs hivatkozás a migrált tartalomban. A teljes linkbejárás 61 korábban
+dokumentált hibát tart nyilván (`scripts/known-broken-links.json`); új hibát
+nem talált. Tehát egyetlen Cloudflare-méretkorlátos fájl van, de az archívum
+régi hibái ettől még külön léteznek.
+
 ## Melyik szolgáltatás mire kell?
 
 | Szolgáltatás | Feladata |
@@ -58,7 +66,7 @@ csomagot nem kapcsoltunk be. Az árak USD-ben, adó és árfolyamváltás nélk�
 | D1 Free | 0 USD; napi 5 millió olvasott sor, 100 000 írt sor, fiókszinten 5 GB tárhely | A kvóták több projekttel közösek; túllépéskor az adatbázis-műveletek hibázhatnak |
 | GitHub Actions build | 0 USD a nyilvános repository normál Ubuntu futtatójával | Privát repository, nagyobb futtató vagy külön tárhelyhasználat esetén újra kell számolni |
 | Decap és belépés | A jelenlegi megoldásban nincs külön előfizetés | Fizetős azonosítási szolgáltatást nem használunk |
-| E-mail-értesítés | Nincs aktív küldő, jelenleg nincs küldési díj | A hitelesített feladó és szolgáltató kiválasztása után külön becslés kell |
+| E-mail-értesítés (Brevo Free) | 0 USD; napi 300 címzettnek küldött levél. Még nincs aktiválva | Egy értesítés két címzettje két küldés; a fiók és a feladó hitelesítése szükséges |
 | R2 | Nincs aktiválva, nincs R2-költség | Opcionálisan a nagy PPT-hez: Standard ingyenes keret havi 10 GB-hó, 1 millió A és 10 millió B művelet; aktiválás előtt az aktuális túllépési díjakat ellenőrizni kell |
 | Domain / korábbi szolgáltatások | Nem részei az új Cloudflare-költségnek | A domain megújítása és a régi Netlify/tárhely számlája ettől még megmaradhat; ezeket nem mondtuk le |
 
@@ -129,8 +137,38 @@ repository-titka csak ehhez a Workerhez kap kiadási jogot.
 A futtatáshoz Cloudflare-titokként szükséges: `SESSION_SECRET`, `ADMIN_EMAILS`,
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_APP_ID`,
 `GITHUB_PRIVATE_KEY`; az értesítési címzettek a `MAIL_TO` titokban vannak.
-A későbbi küldéshez `MAIL_FROM` és `EMAIL` binding vagy `RESEND_API_KEY` kell.
+A kiválasztott Brevo-küldéshez `MAIL_FROM` (csak a feladó e-mail-címe) és
+`BREVO_API_KEY` Cloudflare-titok kell. Alternatívaként a kód `EMAIL` bindingot
+vagy `RESEND_API_KEY` titkot is támogat.
 Titokértéket ne tegyünk dokumentációba, commitba vagy naplóba.
+
+### A kevés értesítőlevél küldőjének beállítása
+
+A Brevo Free napi 300 küldése elegendő a néhány hibabejelentéshez. Nem kell
+marketinglista vagy kampány. A bekötés elkészült, de a szolgáltatói fiók és a
+hitelesített feladó nélkül nem aktív, tényleges kézbesítés még nincs tesztelve.
+
+1. Hozz létre egy ingyenes Brevo-fiókot és erősítsd meg a regisztrációt.
+2. Settings → Senders, Domains, IPs → Senders: adj hozzá egy meglévő,
+   elérhető saját feladócímet, és erősítsd meg az oda érkező kóddal.
+3. Domainhitelesítés helyett most a szolgáltató saját `brevosend.com`
+   küldődomainje használható. A levélben ezért átírt feladócím jelenhet meg;
+   saját DNS-rekordot ebben a szakaszban ne módosíts.
+4. A Brevo API-kulcsát közvetlenül Cloudflare-titokként állítsd be
+   `BREVO_API_KEY` néven, a hitelesített címet `MAIL_FROM` néven. A kulcsot
+   ne másold chatbe. A már beállított `MAIL_TO` a két szerkesztő címe.
+5. Aktiváld a titkokat tartalmazó Worker-verziót, majd egy valódi
+   tesztbeküldéssel ellenőrizd mindkét postaládát, a spam mappát és a D1
+   értesítési állapotát. A szolgáltató átvételi visszaigazolása nem bizonyítja
+   önmagában a postaládába kézbesítést.
+
+A Worker ötpercenként újrapróbálja a függő értesítéseket; hibánál a tárolt
+beküldés megmarad. A regisztrációhoz szolgáltatói jóváhagyás is szükséges lehet.
+A végleges saját feladódomain hitelesítése későbbi, külön DNS-feladat.
+
+Forrás: [Brevo Free keretek](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan),
+[feladócím hitelesítése](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email),
+[hitelesítés nélküli domain cseréje](https://help.brevo.com/hc/en-us/articles/16045394674066-Troubleshooting-Domain-authentication).
 
 A Google OAuth callback pontosan:
 `https://tanitani-online.tanitani-next.workers.dev/auth/callback/`
