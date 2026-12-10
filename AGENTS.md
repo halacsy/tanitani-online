@@ -38,17 +38,24 @@ forrás, a webhely azonban kizárólag adatminimalizált, publikus exportot hasz
   `halacsy/tanitani-online` repositoryra telepített GitHub App áll; a privát
   kulcs és az installation token soha nem kerülhet a böngészőbe.
   A Google callback végi perjel kötelező: `/auth/callback/`.
-- Az űrlap D1-be ment; a védett lista `/admin/feedback`. Az e-mail-értesítés
-  még nincs bekapcsolva: a címzettek beállítva, hitelesített feladó és küldő
-  szükséges. A kiválasztott kis forgalmú küldő Brevo Free; `BREVO_API_KEY`
-  és `MAIL_FROM` titok kell, a feladó ellenőrzése e-mailben történhet.
-  Saját domain hitelesítése helyett átmenetileg a Brevo saját küldődomainje
-  használható, DNS-módosítás nélkül. A sikeres tárolást vagy szolgáltatói
-  átvételt ne nevezd igazolt postaládai e-mail-kézbesítésnek.
+- Az űrlap D1-be ment; a védett lista `/admin/feedback`. Az értesítésekhez
+  a felhasználó saját Google-postafiókját használjuk Gmail API-val; Brevo,
+  Resend és SMTP-jelszó nem kell. A szerkesztői belépés scope-ja változatlan,
+  a küldéshez külön `gmail.send` engedély és `GMAIL_REFRESH_TOKEN`, `MAIL_FROM`
+  Cloudflare-titok szükséges. A feladó fiókját a beállítósegéd Google-aláírással
+  ellenőrzi, a token nem kerül a böngészőbe vagy naplóba. A helyi beállító
+  `scripts/setup_gmail.mjs`, callbackje `http://127.0.0.1:59078/callback`.
+  Külső Testing alkalmazás refresh tokenje Gmail scope mellett 7 napos;
+  tartós működés előtt ellenőrizd az Audience/publishing állapotát.
+  Az egyszeri engedély és élő küldési próba még szükséges; addig ne állítsd,
+  hogy aktív a kézbesítés. A sikeres tárolást vagy API-átvételt ne nevezd
+  igazolt postaládai kézbesítésnek. Bizonytalan küldési/DB-hibánál ismétlődő
+  értesítés lehetséges, mert a Gmail küldés nem idempotens.
 - A 60 MB-os `nyomor_szelen.ppt` jelenleg az eredeti szerverre irányít;
   `ARCHIVE_MEDIA` R2 binding nélkül a régi tárhelyet nem szabad megszüntetni.
 - Várható új költség az ingyenes kereteken belül 0 USD/hó; fizetős csomag,
-  R2 vagy levélküldő aktiválása nincs benne a jelenlegi feladatban. A kvóták
+  R2 aktiválása nincs benne a jelenlegi feladatban. A felhasználó külön
+  engedélyezte a saját Google-postafiókból küldött értesítések bekötését. A kvóták
   fiókszinten közösek. Árakat mindig aktuális szolgáltatói forrásból ellenőrizz;
   a költségtáblát és az ismert korlátokat a `README.md` tartalmazza.
 - A production domain alapértelmezetten `https://www.tani-tani.info`; más hostnál
