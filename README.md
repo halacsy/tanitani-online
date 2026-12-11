@@ -20,7 +20,7 @@ indexelhetők, és Google Analytics-mérést sem küldenek.
 Két nyitott feladat:
 
 1. Az űrlap **e-mailes értesítése még nem aktív**. A címzettek Imre és Péter;
-   hitelesített feladó és levélküldő szolgáltatás szükséges. Az üzenet ettől
+   a saját Google-postafiók egyszeri levélküldési engedélye szükséges. Az üzenet ettől
    függetlenül D1-be kerül, és a védett üzenetlistában olvasható. A kód a
    későbbi küldést és újrapróbálást előkészíti.
 2. A `nyomor_szelen.ppt` 60 MB-os állomány a statikus feltöltési korlát miatt
@@ -66,7 +66,7 @@ csomagot nem kapcsoltunk be. Az árak USD-ben, adó és árfolyamváltás nélk�
 | D1 Free | 0 USD; napi 5 millió olvasott sor, 100 000 írt sor, fiókszinten 5 GB tárhely | A kvóták több projekttel közösek; túllépéskor az adatbázis-műveletek hibázhatnak |
 | GitHub Actions build | 0 USD a nyilvános repository normál Ubuntu futtatójával | Privát repository, nagyobb futtató vagy külön tárhelyhasználat esetén újra kell számolni |
 | Decap és belépés | A jelenlegi megoldásban nincs külön előfizetés | Fizetős azonosítási szolgáltatást nem használunk |
-| E-mail-értesítés (Brevo Free) | 0 USD; napi 300 címzettnek küldött levél. Még nincs aktiválva | Egy értesítés két címzettje két küldés; a fiók és a feladó hitelesítése szükséges |
+| E-mail-értesítés (saját Google-postafiók) | Nincs új levélküldő-előfizetés; a meglévő postafiókot használja | A postafiók küldési korlátai és a Gmail API kvótái érvényesek; az egyszeri OAuth-engedély még szükséges |
 | R2 | Nincs aktiválva, nincs R2-költség | Opcionálisan a nagy PPT-hez: Standard ingyenes keret havi 10 GB-hó, 1 millió A és 10 millió B művelet; aktiválás előtt az aktuális túllépési díjakat ellenőrizni kell |
 | Domain / korábbi szolgáltatások | Nem részei az új Cloudflare-költségnek | A domain megújítása és a régi Netlify/tárhely számlája ettől még megmaradhat; ezeket nem mondtuk le |
 
@@ -137,38 +137,55 @@ repository-titka csak ehhez a Workerhez kap kiadási jogot.
 A futtatáshoz Cloudflare-titokként szükséges: `SESSION_SECRET`, `ADMIN_EMAILS`,
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_APP_ID`,
 `GITHUB_PRIVATE_KEY`; az értesítési címzettek a `MAIL_TO` titokban vannak.
-A kiválasztott Brevo-küldéshez `MAIL_FROM` (csak a feladó e-mail-címe) és
-`BREVO_API_KEY` Cloudflare-titok kell. Alternatívaként a kód `EMAIL` bindingot
-vagy `RESEND_API_KEY` titkot is támogat.
-Titokértéket ne tegyünk dokumentációba, commitba vagy naplóba.
+A küldéshez `MAIL_FROM` (a hitelesített Google-postafiók címe) és
+`GMAIL_REFRESH_TOKEN` Cloudflare-titok szükséges, a már meglévő
+`GOOGLE_CLIENT_ID` és `GOOGLE_CLIENT_SECRET` mellett. Brevo, Resend és SMTP-jelszó
+nem szükséges; a kód ezeket nem használja. Titokértéket ne tegyünk
+chatbe, dokumentációba, commitba vagy naplóba.
 
-### A kevés értesítőlevél küldőjének beállítása
+### Kevés értesítőlevél a saját Google-postafiókból
 
-A Brevo Free napi 300 küldése elegendő a néhány hibabejelentéshez. Nem kell
-marketinglista vagy kampány. A bekötés elkészült, de a szolgáltatói fiók és a
-hitelesített feladó nélkül nem aktív, tényleges kézbesítés még nincs tesztelve.
+A Worker a Gmail API `users/me/messages/send` végpontját használja.
+A szerkesztői belépés továbbra is csak `openid email` engedélyt kér.
+A levélküldés külön, egyszeri, kizárólag a feladó saját fiókjához tartozó
+`gmail.send` engedéllyel működik. Levelek olvasására nem kér hozzáférést.
+A feladó Google-fiók jelszavát nem tároljuk.
 
-1. Hozz létre egy ingyenes Brevo-fiókot és erősítsd meg a regisztrációt.
-2. Settings → Senders, Domains, IPs → Senders: adj hozzá egy meglévő,
-   elérhető saját feladócímet, és erősítsd meg az oda érkező kóddal.
-3. Domainhitelesítés helyett most a szolgáltató saját `brevosend.com`
-   küldődomainje használható. A levélben ezért átírt feladócím jelenhet meg;
-   saját DNS-rekordot ebben a szakaszban ne módosíts.
-4. A Brevo API-kulcsát közvetlenül Cloudflare-titokként állítsd be
-   `BREVO_API_KEY` néven, a hitelesített címet `MAIL_FROM` néven. A kulcsot
-   ne másold chatbe. A már beállított `MAIL_TO` a két szerkesztő címe.
-5. Aktiváld a titkokat tartalmazó Worker-verziót, majd egy valódi
-   tesztbeküldéssel ellenőrizd mindkét postaládát, a spam mappát és a D1
-   értesítési állapotát. A szolgáltató átvételi visszaigazolása nem bizonyítja
-   önmagában a postaládába kézbesítést.
+1. A `tanitani-online` Google-projektben engedélyezd a Gmail API-t.
+2. A már használt webes OAuth-klienshez a CMS callback megtartása mellett
+   add hozzá a helyi beállító callbacket:
+   `http://127.0.0.1:59078/callback`. Ez nem JavaScript-origin.
+3. Ellenőrizd az OAuth Audience állapotát: külső, Testing állapotú alkalmazás
+   Gmail-engedélyének refresh tokenje 7 nap alatt lejár. Tartós működéshez
+   rendezni kell a publishing/verification beállításokat; a Workspace
+   rendszergazda korlátozásai is érvényesek lehetnek.
+4. A beállítást a Mac Minin indítsd el, a letöltött, gitignored OAuth-JSON-nal:
 
-A Worker ötpercenként újrapróbálja a függő értesítéseket; hibánál a tárolt
-beküldés megmarad. A regisztrációhoz szolgáltatói jóváhagyás is szükséges lehet.
-A végleges saját feladódomain hitelesítése későbbi, külön DNS-feladat.
+   ```bash
+   node scripts/setup_gmail.mjs /path/to/client.json sajat-cim@example.com
+   ```
 
-Forrás: [Brevo Free keretek](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan),
-[feladócím hitelesítése](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email),
-[hitelesítés nélküli domain cseréje](https://help.brevo.com/hc/en-us/articles/16045394674066-Troubleshooting-Domain-authentication).
+5. Ugyanazon a gépen nyisd meg a `http://127.0.0.1:59078/setup` oldalt,
+   és a saját fiókoddal engedélyezd a küldést. A segéd state, nonce és PKCE
+   ellenőrzést végez, Google-aláírással ellenőrzi a feladó pontos címét és
+   kizárja a kért küldési jognál szélesebb Gmail-engedélyeket. A refresh tokent
+   közvetlenül Cloudflare-titokként menti, nem jeleníti meg a böngészőben.
+6. Aktiváld az új titkokat tartalmazó Worker-verziót, majd egy próbabeküldéssel
+   ellenőrizd mindkét postaládát és a D1 értesítési állapotát. A Gmail API
+   átvételi visszaigazolása önmagában nem igazolt postaládai kézbesítés.
+
+A beállítás és a tényleges küldés addig nem tekinthető késznek, amíg az egyszeri
+engedélyezés és az élő próba nem történt meg. A címzetteket továbbra is a
+`MAIL_TO` határozza meg; a látogató címe csak Reply-To. A sikertelen értesítés
+D1-ben marad, és a Worker ötpercenként próbálkozik a beállított ritkítással.
+A Gmail küldési API nem ad idempotenciagaranciát: bizonytalan hálózati vagy
+mentési hiba utáni ismétlés duplázást okozhat. A token visszavonása, a feladó
+jelszóváltoztatása vagy Google-szabályzat változása új engedélyezést igényelhet.
+A DNS-beállítások nem változnak.
+
+Források: [Gmail küldés](https://developers.google.com/workspace/gmail/api/guides/sending),
+[küldési scope](https://developers.google.com/workspace/gmail/api/auth/scopes),
+[OAuth Audience és a 7 napos lejárat](https://support.google.com/cloud/answer/15549945).
 
 A Google OAuth callback pontosan:
 `https://tanitani-online.tanitani-next.workers.dev/auth/callback/`

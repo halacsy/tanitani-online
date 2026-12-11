@@ -7,6 +7,8 @@ import { handleGitHub, installationToken } from '../cloudflare/github.mjs'
 import { seal, unseal, handleAuth, editorSession } from '../cloudflare/auth.mjs'
 import { handleFeedback, notifyFeedback, retryNotifications, validateFeedback, escapeHtml } from '../cloudflare/feedback.mjs'
 import { handleAdminAssets } from '../cloudflare/admin.mjs'
+import { gmailRawMessage, gmailSendScope, sendGmail } from '../cloudflare/gmail.mjs'
+import { gmailAuthorizationURL, exchangeGmailGrant, gmailSetupRedirect } from './setup_gmail.mjs'
 import { deploymentPlan } from './cloudflare_ci.mjs'
 
 const origin = 'https://tanitani-online.tanitani-next.workers.dev'
@@ -217,17 +219,31 @@ test('feedback is durable before success and rejects cross-site, honeypot, overs
   store.db.close()
 })
 
-test('failed email delivery stays queued and concurrent retries send only once', async () => {
+test('failed Gmail delivery stays queued and concurrent retries send only once', async () => {
   const store = database()
   store.db.prepare('INSERT INTO feedback(id,created_at,name,email,message,page) VALUES(?,?,?,?,?,?)')
     .run('test-id', Date.now(), '', 'editor@example.invalid', 'Visszajelzés', origin)
-  let sends = 0
-  const env = { ...baseEnv, FEEDBACK_DB: store, MAIL_TO: '["editor@example.invalid"]', MAIL_FROM: 'test@example.invalid',
-    EMAIL: { async send() { sends++; throw new Error('Temporary provider failure') } } }
-  assert.equal(await notifyFeedback(env, 'test-id'), false)
+  let sends = 0, fail = true
+  const env = { ...baseEnv, FEEDBACK_DB: store, MAIL_TO: '["editor@example.invalid","other@example.invalid"]',
+    MAIL_FROM: 'test@example.invalid', GMAIL_REFRESH_TOKEN: 'test-refresh' }
+  const fetcher = async (url, options) => {
+    assert.equal(options.redirect, 'manual')
+    if (url === 'https://oauth2.googleapis.com/token') {
+      assert.equal(options.body.get('refresh_token'), 'test-refresh')
+      return Response.json({ access_token: 'test-access' })
+    }
+    sends++
+    assert.equal(url, 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send')
+    assert.equal(options.headers.Authorization, 'Bearer test-access')
+    const mime = Buffer.from(JSON.parse(options.body).raw, 'base64url').toString()
+    assert.match(mime, /To: editor@example.invalid, other@example.invalid/)
+    assert.match(mime, /Reply-To: editor@example.invalid/)
+    return fail ? new Response(null, { status: 429 }) : Response.json({ id: 'gmail-message-id' })
+  }
+  assert.equal(await notifyFeedback(env, 'test-id', fetcher), false)
   assert.equal(store.db.prepare('SELECT notification_status AS s FROM feedback').get().s, 'pending')
-  env.EMAIL.send = async message => { sends++; assert.equal(message.replyTo, 'editor@example.invalid') }
-  await Promise.all([notifyFeedback(env, 'test-id'), notifyFeedback(env, 'test-id')])
+  fail = false
+  await Promise.all([notifyFeedback(env, 'test-id', fetcher), notifyFeedback(env, 'test-id', fetcher)])
   assert.equal(sends, 2)
   assert.equal(store.db.prepare('SELECT notification_status AS s FROM feedback').get().s, 'sent')
   await retryNotifications(env)
@@ -235,32 +251,58 @@ test('failed email delivery stays queued and concurrent retries send only once',
   store.db.close()
 })
 
-test('Brevo sends to both configured editors and retains failed notifications for retry', async () => {
-  const store = database()
-  const id = crypto.randomUUID()
-  store.db.prepare('INSERT INTO feedback(id,created_at,name,email,message,page) VALUES(?,?,?,?,?,?)')
-    .run(id, Date.now(), '', 'editor@example.invalid', 'Visszajelzés', origin)
-  const env = { ...baseEnv, FEEDBACK_DB: store, MAIL_FROM: 'test@example.invalid',
-    MAIL_TO: '["editor@example.invalid","other@example.invalid"]', BREVO_API_KEY: 'test-key' }
-  for (const response of [new Response(null, { status: 429 }), Response.json({}),
-    new Response(null, { status: 307, headers: { Location: 'https://attacker.example' } })]) {
-    assert.equal(await notifyFeedback(env, id, async () => response), false)
-    assert.equal(store.db.prepare('SELECT notification_status AS s FROM feedback').get().s, 'pending')
+test('Gmail MIME preserves Hungarian text and rejects address and message-id header injection', () => {
+  const message = { from: 'sender@example.invalid', to: ['editor@example.invalid'],
+    replyTo: 'reply@example.invalid', subject: 'Taní-tani – Visszajelzés', text: 'Visszajelzés' }
+  const mime = Buffer.from(gmailRawMessage(message, 'test-id'), 'base64url').toString()
+  const [headers, body] = mime.split('\r\n\r\n')
+  assert.equal(Buffer.from(body, 'base64').toString(), message.text)
+  assert(headers.includes(Buffer.from(message.subject).toString('base64')))
+  for (const value of ['sender@example.invalid\r\nBcc: attacker@example.invalid', 'sender@example.invalid,attacker@example.invalid']) {
+    assert.throws(() => gmailRawMessage({ ...message, replyTo: value }, 'test-id'))
   }
-  assert.equal(await notifyFeedback(env, id, async (url, options) => {
-    assert.equal(url, 'https://api.brevo.com/v3/smtp/email')
+  assert.throws(() => gmailRawMessage(message, 'bad\r\nId'))
+})
+
+test('Gmail rejects token and send errors, redirects and unconfirmed sends', async () => {
+  const message = { from: 'sender@example.invalid', to: ['editor@example.invalid'],
+    replyTo: 'reply@example.invalid', subject: 'Taní-tani', text: 'Visszajelzés' }
+  for (const response of [new Response(null, { status: 401 }), Response.json({}),
+    new Response(null, { status: 307, headers: { Location: 'https://attacker.example' } })]) {
+    await assert.rejects(sendGmail({}, message, 'test-id', async () => response))
+  }
+  for (const response of [new Response(null, { status: 429 }), Response.json({}), new Response(null, { status: 307 })]) {
+    await assert.rejects(sendGmail({}, message, 'test-id', async url => url.includes('/token')
+      ? Response.json({ access_token: 'test-access' }) : response))
+  }
+})
+
+test('Gmail authorization uses send-only scope, PKCE and verifies the exact sender identity', async () => {
+  const client = { client_id: 'test-client', client_secret: 'test-client-secret' }
+  const state = { state: 'test-state', nonce: 'test-nonce', verifier: 'test-verifier', email: 'editor@example.invalid' }
+  const url = new URL(gmailAuthorizationURL(client, state))
+  assert.equal(url.searchParams.get('scope'), `openid email ${gmailSendScope}`)
+  assert.equal(url.searchParams.get('access_type'), 'offline')
+  assert.equal(url.searchParams.get('state'), state.state)
+  assert.equal(url.searchParams.get('nonce'), state.nonce)
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256')
+  assert.equal(url.searchParams.get('redirect_uri'), gmailSetupRedirect)
+  const request = { ...state, code: 'test-code' }
+  const token = { id_token: await googleToken(), scope: `openid email ${gmailSendScope}`, refresh_token: 'test-refresh' }
+  const fetcher = async (_url, options) => {
     assert.equal(options.redirect, 'manual')
-    assert.equal(options.headers['api-key'], 'test-key')
-    const message = JSON.parse(options.body)
-    assert.deepEqual(message.to, [{ email: 'editor@example.invalid' }, { email: 'other@example.invalid' }])
-    assert.deepEqual(message.sender, { email: 'test@example.invalid', name: 'Taní-tani' })
-    assert.deepEqual(message.replyTo, { email: 'editor@example.invalid' })
-    assert.equal(message.textContent, `\neditor@example.invalid\n${origin}\n\nVisszajelzés`)
-    assert.equal(message.headers.IdempotencyKey, id)
-    return Response.json({ messageId: 'provider-message-id' }, { status: 201 })
-  }), true)
-  assert.equal(store.db.prepare('SELECT notification_status AS s FROM feedback').get().s, 'sent')
-  store.db.close()
+    assert.equal(options.body.get('code_verifier'), state.verifier)
+    return Response.json(token)
+  }
+  assert.deepEqual(await exchangeGmailGrant(client, request, fetcher, publicKey),
+    { GMAIL_REFRESH_TOKEN: 'test-refresh', MAIL_FROM: state.email })
+  for (const claims of [{ email: 'other@example.invalid' }, { nonce: 'wrong' }, { email_verified: false }, { exp: 1 }]) {
+    await assert.rejects(exchangeGmailGrant(client, request, async () => Response.json({ ...token, id_token: await googleToken(claims) }), publicKey))
+  }
+  for (const changes of [{ refresh_token: '' }, { scope: 'openid email' },
+    { scope: `openid email ${gmailSendScope} https://www.googleapis.com/auth/gmail.readonly` }]) {
+    await assert.rejects(exchangeGmailGrant(client, request, async () => Response.json({ ...token, ...changes }), publicKey))
+  }
 })
 
 test('public inbox requests never read feedback records', async () => {
