@@ -1,5 +1,6 @@
 ---
 name: Alexovics Ingrid
+photo: /sites/default/files/alexovics_ingrid_0.jpg
 bio: >-
   1992-ben szereztem angol nyelv és irodalom szakos középiskolai tanári diplomát
   a Pécsi Tudományegyetem Bölcsészettudományi Karán. Több mint húsz éve tanítok

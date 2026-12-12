@@ -7,9 +7,20 @@ Unicode-normalizálást, kisbetűsítést és szóköz-normalizálást használ;
 névegyezésből, fájlnévből vagy arcfelismerésből nem készül hozzárendelés.
 
 Egyetlen, helyben létező képjelölt automatikusan használható. Az ismétlődő
-képútvonal egy jelöltnek számít. Több különböző kép, névütközés vagy hiányzó
-képfájl esetén nincs automatikus választás. A forráscikk és az eredeti képcím
-(ha van) visszakereshető az ellenőrzőoldalon.
+képútvonal egy jelöltnek számít. A 2026. december 12-én egyeztetett szabály
+szerint több képjelölt esetén is készül választás: a képek kivágásának
+átnézésekor a közelebbi portrét részesítjük előnyben, egyébként az újabb fájlt.
+A 27 átnézett többképes eset választása és a választás módja a döntéstárban
+van (`selectionMethods`). Ez nem személyazonosság-ellenőrzés; az egymás mellé
+rendelést a cikkek névadatai indokolják.
+
+Új, még át nem nézett többképes esetnél a program az eredeti médiakatalógus
+`createdAt` dátumával választ. Ha ezek hiányosak, az egyes képek első
+forráscikkének dátumával hasonlít, és ezt külön jelzi. Ha egyik dátumsor sem
+teljes, stabil fájlnévsorrend szerint választ, dátum nélküli figyelmeztetéssel.
+A helyi fájlidő soha nem számít. Hiányzó fájl nem választható, névütközésből
+nem készül hozzárendelés. A forráscikk, az eredeti képcím és az eltérő
+forrásbeli névalakok is visszakereshetők az ellenőrzőoldalon.
 
 ## Ellenőrzőoldal készítése és átadása
 
@@ -28,7 +39,10 @@ automatikusan újragenerálódik. Nem kerül a menübe vagy a sitemapbe,
 Weben a profil- és cikkhivatkozások ugyanazon a webhelyen nyílnak meg;
 a külön HTML-fájlban a production webhelyre vezetnek.
 
-Imre névre kereshet és állapot szerint szűrhet. A kép melletti választóval
+Imre külön láthatja a portréval rendelkező és a portré nélküli szerzőket;
+a számlálók és szűrők az aktuális választásokat követik. Minden kiválasztott
+kép elöl, a választás indokával jelenik meg, a többi kép az „Alternatívák”
+részen nyitható meg. Imre névre kereshet és állapot szerint szűrhet. A kép melletti választóval
 jóváhagyhat egy automatikus találatot, választhat több kép közül, vagy a
 „Maradjon monogram” lehetőséggel elvetheti a képeket. A böngésző megpróbálja
 helyben megőrizni a döntéseket, de az átadáshoz a „Döntések letöltése” gombbal
@@ -36,10 +50,11 @@ kell menteni. A letöltött JSON később ugyanazon az ellenőrzőoldalon vissza
 tölthető. Újragenerált jelentéshez a korábbi JSON-t kell betölteni; az új
 forrásból már nem igazolható választás hibát jelez.
 
-Az állapotszűrő a jelentés készítésekor fennálló állapotot mutatja; a
-választógombok az aktuális döntést jelzik. A letöltött fájl az explicit
-döntéseket tartalmazza, a változatlan automatikus találatok a forrásból
-újraszámíthatók.
+A letöltött fájl az explicit döntéseket és a még felül nem bírált gépi
+választások indokait is tartalmazza. A jóváhagyott vagy megváltoztatott
+választás szerkesztői döntéssé válik. A változatlan egyképes automatikus
+találatok a forrásból újraszámíthatók. Az indokok importáláskor is
+ellenőrzöttek; hiányzó döntés nem töröl korábbi választást vagy indokot.
 
 ## Döntések alkalmazása
 
@@ -60,7 +75,9 @@ webhelyen; Imre böngészős választása önmagában nem publikál.
 
 A `migrate:markdown` ugyanabból a forrásból és döntéstárból tölti ki a szerzői
 `photo` mezőt, ezért migrációkor a döntések megmaradnak. A már létező,
-kézzel beállított Móka János- és L. Ritók Nóra-portré bekerült a döntéstárba;
+kézzel beállított Móka János-portré a döntéstárban maradt; L. Ritók Nóra
+portréja az új kivágási szabály szerint frissült, a korábbi képek továbbra is
+alternatívák a forráscikkekből;
 a nem migrált szerzői Markdown-fájlokat a migrációs generátor továbbra sem
 írja át. Ezeknél a döntések alkalmazása kizárólag a `photo` mezőt frissíti.
 Az archív JSON és az eredeti médiafájlok változatlanok maradnak.

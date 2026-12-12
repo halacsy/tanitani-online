@@ -1,5 +1,6 @@
 ---
 name: Nagy Fruzsina
+photo: /sites/default/files/nagy_fruzsina.png
 bio: >-
   Az Eszterházy Károly Katolikus Egyetem osztatlan tanárszakos hallgatója vagyok
   (angol nyelv és kultúra tanára – német nyelv és kultúra tanára). Már

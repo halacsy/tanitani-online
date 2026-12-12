@@ -49,7 +49,7 @@ export function collectCandidates(authors, articles, exists) {
         record.candidates.push(candidate)
       }
       if (!candidate.sources.some(source => source.id === article.id)) {
-        candidate.sources.push({ id: article.id, slug: article.slug, title: article.title, credit: attrs.title ?? '' })
+        candidate.sources.push({ id: article.id, slug: article.slug, title: article.title, credit: attrs.title ?? '', publishedAt: article.publishedAt ?? null })
       }
     } })
     parser.end(article.bodyHtml ?? '')
@@ -78,16 +78,38 @@ export function validateDecisions(document, records, exists) {
   return decisions
 }
 
-export function resolvePhotos(records, decisions = {}) {
+export function newestCandidate(candidates) {
+  const available = candidates.filter(candidate => candidate.available)
+  const dated = available.every(candidate => candidate.createdAt > 0)
+  const firstSeen = candidate => Math.min(...candidate.sources.map(source => source.publishedAt).filter(date => date > 0))
+  const sourceDated = available.every(candidate => Number.isFinite(firstSeen(candidate)))
+  const method = dated ? 'newest-file' : sourceDated ? 'latest-source' : 'undated'
+  const timestamp = candidate => dated ? candidate.createdAt : sourceDated ? firstSeen(candidate) : 0
+  const sorted = [...available].sort((a, b) => timestamp(b) - timestamp(a) || a.src.localeCompare(b.src))
+  return { candidate: sorted[0], method }
+}
+
+export function resolvePhotos(records, decisions = {}, selectionMethods = {}) {
   return records.map(record => {
     const explicit = Object.hasOwn(decisions, record.slug)
-    // Missing files are still candidates: do not silently resolve an ambiguity
-    // just because only one of the named images was downloaded successfully.
     const automatic = record.candidates.length === 1 && record.candidates[0].available
-    const photo = explicit ? decisions[record.slug] : automatic ? record.candidates[0].src : null
-    const status = explicit ? photo ? 'reviewed' : 'rejected' : automatic ? 'automatic' : record.candidates.length > 1 ? 'multiple' : 'missing'
-    return { ...record, photo, status }
+    const fallback = newestCandidate(record.candidates)
+    const photo = explicit ? decisions[record.slug] : fallback.candidate?.src ?? null
+    const selectionMethod = explicit ? selectionMethods[record.slug] ?? 'editorial' : automatic ? 'only-candidate' : photo ? fallback.method : 'none'
+    const status = !photo ? explicit ? 'rejected' : 'missing' : selectionMethod === 'editorial' ? 'reviewed' : selectionMethod === 'only-candidate' ? 'automatic' : 'suggested'
+    return { ...record, photo, status, selectionMethod }
   })
+}
+
+const SELECTION_METHODS = new Set(['closer-portrait', 'newest-file', 'latest-source', 'undated'])
+
+export function validateSelectionMethods(document, decisions) {
+  const methods = document.selectionMethods ?? {}
+  if (!methods || typeof methods !== 'object' || Array.isArray(methods)) throw new Error('Érvénytelen választási indokok.')
+  for (const [slug, method] of Object.entries(methods)) {
+    if (!Object.hasOwn(decisions, slug) || !decisions[slug] || !SELECTION_METHODS.has(method)) throw new Error(`Érvénytelen választási indok: ${slug}`)
+  }
+  return methods
 }
 
 export function loadPhotoData(projectRoot = root) {
@@ -110,6 +132,29 @@ export function loadPhotoData(projectRoot = root) {
   }
   const articles = read(`${archive}/articles.json`).map(article => read(`${archive}/articles/${article.id}.json`))
   const records = collectCandidates(authors, articles, exists)
+  const mediaPath = path.join(projectRoot, archive, 'media.json')
+  const catalog = new Map((fs.existsSync(mediaPath) ? read(`${archive}/media.json`) : []).map(file => [file.publicPath, file]))
+  const byPath = new Map()
+  for (const record of records) for (const candidate of record.candidates) {
+    candidate.createdAt = catalog.get(candidate.src)?.createdAt ?? null
+    const owners = byPath.get(candidate.src) ?? []
+    owners.push({ record, candidate })
+    byPath.set(candidate.src, owners)
+  }
+  // Conflicting text labels are evidence for editorial review; this never
+  // compares faces or infers whether portraits depict the same person.
+  for (const article of articles) {
+    new Parser({ onopentag(tag, attrs) {
+      if (tag !== 'img' || !attrs.alt) return
+      for (const { record, candidate } of byPath.get(imagePath(attrs.src)) ?? []) {
+        if (normalizeName(attrs.alt) === normalizeName(record.name)) continue
+        candidate.nameVariants ??= []
+        if (!candidate.nameVariants.some(variant => variant.label === attrs.alt && variant.slug === article.slug)) {
+          candidate.nameVariants.push({ label: attrs.alt, slug: article.slug, title: article.title })
+        }
+      }
+    } }).end(article.bodyHtml ?? '')
+  }
   // Existing editorial selections remain reviewable even when they originate
   // in the CMS rather than in article HTML. They are not automatic matches.
   const stored = read('content/author-photo-decisions.json')
@@ -120,12 +165,13 @@ export function loadPhotoData(projectRoot = root) {
     }
   }
   const baseline = validateDecisions({ version: 1, decisions: { ...Object.fromEntries(editorial), ...stored.decisions } }, records, exists)
-  return { records, decisions: baseline, exists }
+  const selectionMethods = validateSelectionMethods(stored, baseline)
+  return { records, decisions: baseline, selectionMethods, exists }
 }
 
 export function writeReview(projectRoot = root) {
-  const { records, decisions } = loadPhotoData(projectRoot)
-  const rows = resolvePhotos(records, decisions)
+  const { records, decisions, selectionMethods } = loadPhotoData(projectRoot)
+  const rows = resolvePhotos(records, decisions, selectionMethods)
   const media = {}
   const mime = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif' }
   for (const row of rows) for (const candidate of row.candidates) {
@@ -134,7 +180,7 @@ export function writeReview(projectRoot = root) {
     media[candidate.src] = `data:${mime[path.extname(candidate.src).slice(1).toLowerCase()]};base64,${bytes.toString('base64')}`
   }
   const dataset = createHash('sha256').update(JSON.stringify(records)).digest('hex').slice(0, 16)
-  const payload = JSON.stringify({ rows, decisions, media, dataset }).replace(/</g, '\\u003c')
+  const payload = JSON.stringify({ rows, decisions, selectionMethods, media, dataset }).replace(/</g, '\\u003c')
   const template = fs.readFileSync(path.join(root, 'scripts/author-photo-review.html'), 'utf8')
   const client = fs.readFileSync(path.join(root, 'scripts/author-photo-review-client.js'), 'utf8')
   const html = template.replace('/* REVIEW_DATA */', () => `window.reviewData = ${payload};`).replace('/* REVIEW_CLIENT */', () => client)
@@ -148,10 +194,15 @@ export function writeReview(projectRoot = root) {
 }
 
 export function applyDecisions(document, projectRoot = root) {
-  const { records, decisions: baseline, exists } = loadPhotoData(projectRoot)
+  const { records, decisions: baseline, selectionMethods: priorMethods, exists } = loadPhotoData(projectRoot)
   // Validate the complete import before writing anything. Earlier decisions
   // absent from a partial review are retained.
-  const decisions = { ...baseline, ...validateDecisions(document, records, exists) }
+  const imported = validateDecisions(document, records, exists)
+  const importedMethods = validateSelectionMethods(document, imported)
+  const decisions = { ...baseline, ...imported }
+  const selectionMethods = { ...priorMethods }
+  for (const slug of Object.keys(imported)) delete selectionMethods[slug]
+  Object.assign(selectionMethods, importedMethods)
   const sorted = Object.fromEntries(Object.entries(decisions).sort(([a], [b]) => a.localeCompare(b)))
   const migrated = new Set(JSON.parse(fs.readFileSync(path.join(projectRoot, 'content/migrated/tanitani/authors.json'), 'utf8')).map(author => author.slug))
   for (const [slug, photo] of Object.entries(sorted)) {
@@ -163,7 +214,9 @@ export function applyDecisions(document, projectRoot = root) {
     else delete data.photo
     fs.writeFileSync(filename, matter.stringify(content, data))
   }
-  fs.writeFileSync(path.join(projectRoot, 'content/author-photo-decisions.json'), `${JSON.stringify({ version: 1, decisions: sorted }, null, 2)}\n`)
+  const saved = { version: 1, decisions: sorted }
+  if (Object.keys(selectionMethods).length) saved.selectionMethods = Object.fromEntries(Object.entries(selectionMethods).sort(([a], [b]) => a.localeCompare(b)))
+  fs.writeFileSync(path.join(projectRoot, 'content/author-photo-decisions.json'), `${JSON.stringify(saved, null, 2)}\n`)
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

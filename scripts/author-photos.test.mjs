@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import vm from 'node:vm'
 import { parseHTML } from 'linkedom'
-import { collectCandidates, resolvePhotos, validateDecisions, imagePath, loadPhotoData, applyDecisions, writeReview } from './author_photos.mjs'
+import { collectCandidates, resolvePhotos, newestCandidate, validateDecisions, validateSelectionMethods, imagePath, loadPhotoData, applyDecisions, writeReview } from './author_photos.mjs'
 import { authorContent } from './materialize_markdown.mjs'
 
 const author = { id: 914, slug: 'kertai-csenger', name: 'Kertai Csenger', descriptionHtml: '' }
@@ -23,14 +23,33 @@ test('exact decoded name, author byline and one repeated local image yield one t
   assert.equal(collectCandidates([author], [stranger], () => true)[0].candidates.length, 0)
 })
 
-test('multiple files, missing files and colliding author names never silently get a portrait', () => {
+test('multiple files get a disclosed proposal while missing files and colliding names are excluded', () => {
   const rows = collectCandidates([author], [article(1, image() + image(other))], value => value === src)
-  assert.equal(resolvePhotos(rows)[0].status, 'multiple')
-  assert.equal(resolvePhotos(rows)[0].photo, null)
+  assert.equal(resolvePhotos(rows)[0].status, 'suggested')
+  assert.equal(resolvePhotos(rows)[0].photo, src)
+  assert.equal(resolvePhotos(rows)[0].selectionMethod, 'undated')
   assert.equal(resolvePhotos(collectCandidates([author], [article(1, image())], () => false))[0].status, 'missing')
   const duplicate = { ...author, slug: 'duplicate' }
   assert.equal(collectCandidates([author, duplicate], [article(1, image())], () => true)[0].candidates.length, 0)
   assert.equal(collectCandidates([author], [article(1, image(src, 'Kertai Csenger és mások'))], () => true)[0].candidates.length, 0)
+})
+
+test('date fallback uses original upload dates, then first article appearances, never local file times', () => {
+  const a = { src, available: true, createdAt: 100, sources: [{ publishedAt: 200 }, { publishedAt: 900 }] }
+  const b = { src: other, available: true, createdAt: 300, sources: [{ publishedAt: 400 }] }
+  assert.equal(newestCandidate([a, b]).candidate.src, other)
+  assert.equal(newestCandidate([a, b]).method, 'newest-file')
+  assert.equal(newestCandidate([{ ...a, createdAt: null }, b]).candidate.src, other)
+  assert.equal(newestCandidate([{ ...a, createdAt: null }, b]).method, 'latest-source')
+  assert.equal(newestCandidate([{ ...a, available: false }, b]).candidate.src, other)
+  assert.equal(newestCandidate([{ ...a, sources: [], createdAt: null }, b]).method, 'undated')
+  assert.equal(newestCandidate([]).candidate, undefined)
+  const row = { slug: 'a', candidates: [a, b] }
+  const choice = resolvePhotos([row], { a: src }, { a: 'closer-portrait' })[0]
+  assert.equal(choice.photo, src)
+  assert.equal(choice.selectionMethod, 'closer-portrait')
+  assert.equal(choice.status, 'suggested')
+  assert.throws(() => validateSelectionMethods({ selectionMethods: { a: 'human-verified-identity' } }, { a: src }))
 })
 
 test('review choices and explicit rejections override automatic selection, with full validation', () => {
@@ -61,20 +80,26 @@ test('decisions survive fresh source loads and materialization; portable report 
   write('content/migrated/tanitani/authors.json', JSON.stringify([author]))
   const source = article(1, image() + image(other))
   source.title = '</script><script>throw 1</script>'
-  write('content/migrated/tanitani/articles.json', JSON.stringify([{ id: 1 }]))
+  write('content/migrated/tanitani/articles.json', JSON.stringify([{ id: 1 }, { id: 2 }]))
   write('content/migrated/tanitani/articles/1.json', JSON.stringify(source))
+  write('content/migrated/tanitani/articles/2.json', JSON.stringify({ ...article(2, image(src, 'Eltérő képleírás')), authors: [] }))
+  write('content/migrated/tanitani/media.json', JSON.stringify([{ publicPath: src, createdAt: 1000 }]))
   write('content/szerzok/kertai-csenger.md', '---\nname: Kertai Csenger\n---\n')
   write('content/author-photo-decisions.json', '{"version":1,"decisions":{}}')
   write(`public${src}`, Buffer.from('image fixture'))
   write(`public${other}`, Buffer.from('other fixture'))
-  applyDecisions({ version: 1, decisions: { [author.slug]: other } }, dir)
+  applyDecisions({ version: 1, decisions: { [author.slug]: other }, selectionMethods: { [author.slug]: 'closer-portrait' } }, dir)
   let data = loadPhotoData(dir)
   assert.equal(resolvePhotos(data.records, data.decisions)[0].photo, other)
+  assert.equal(data.selectionMethods[author.slug], 'closer-portrait')
+  assert.equal(data.records[0].candidates.find(candidate => candidate.src === src).createdAt, 1000)
+  assert.equal(data.records[0].candidates.find(candidate => candidate.src === src).nameVariants[0].label, 'Eltérő képleírás')
   assert.match(authorContent(author, other), /photo: \/sites\/default\/files\/other.jpg/)
   const before = fs.readFileSync(path.join(dir, 'content/author-photo-decisions.json'), 'utf8')
   applyDecisions({ version: 1, decisions: {} }, dir)
   assert.equal(fs.readFileSync(path.join(dir, 'content/author-photo-decisions.json'), 'utf8'), before)
   assert.throws(() => applyDecisions({ version: 1, decisions: { [author.slug]: '/sites/default/files/invalid.jpg' } }, dir))
+  assert.throws(() => applyDecisions({ version: 1, decisions: { [author.slug]: src }, selectionMethods: { [author.slug]: 'invalid' } }, dir))
   assert.equal(fs.readFileSync(path.join(dir, 'content/author-photo-decisions.json'), 'utf8'), before)
   const output = writeReview(dir)
   const html = fs.readFileSync(output, 'utf8')
@@ -86,6 +111,7 @@ test('decisions survive fresh source loads and materialization; portable report 
   applyDecisions({ version: 1, decisions: { [author.slug]: null } }, dir)
   data = loadPhotoData(dir)
   assert.equal(resolvePhotos(data.records, data.decisions)[0].photo, null)
+  assert.equal(data.selectionMethods[author.slug], undefined)
 })
 
 test('portable review supports searching, filtering, choosing, rejection, export and atomic reimport', async () => {
@@ -105,6 +131,8 @@ test('portable review supports searching, filtering, choosing, rejection, export
   const event = type => new window.Event(type, { bubbles: true })
   const cards = [...document.querySelectorAll('.card')]
   assert.equal(cards.length, 2)
+  assert.equal(document.getElementById('with-photo').textContent, 'Van portré: 1')
+  assert.equal(document.getElementById('without-photo').textContent, 'Nincs portré: 1')
   assert.equal(document.querySelector('h2 a').href, 'http://localhost:3001/szerzok/b')
   const search = document.getElementById('search')
   search.value = 'Kertai'
@@ -125,11 +153,14 @@ test('portable review supports searching, filtering, choosing, rejection, export
   document.getElementById('download').click()
   let downloaded = JSON.parse(await blob.text())
   assert.equal(downloaded.decisions[author.slug], other)
+  assert.equal(card.querySelector('.selected-photo').getAttribute('src'), window.reviewData.media[other])
   assert.equal(validateDecisions(downloaded, records, () => true)[author.slug], other)
   radios.find(radio => radio.value === '').dispatchEvent(event('change'))
   document.getElementById('download').click()
   downloaded = JSON.parse(await blob.text())
   assert.equal(downloaded.decisions[author.slug], null)
+  assert.equal(card.querySelector('.selected-photo'), null)
+  assert.equal(document.getElementById('without-photo').textContent, 'Nincs portré: 2')
   const input = document.getElementById('import')
   let contents = JSON.stringify({ version: 1, decisions: { [author.slug]: src } })
   Object.defineProperty(input, 'files', { get: () => [{ text: async () => contents }] })
@@ -142,6 +173,9 @@ test('portable review supports searching, filtering, choosing, rejection, export
   assert.match(document.getElementById('notice').textContent, /Ismeretlen/)
   document.getElementById('download').click()
   assert.equal(JSON.parse(await blob.text()).decisions[author.slug], src)
+  document.getElementById('without-photo').click()
+  assert.equal(cards.filter(card => !card.hidden).length, 1)
+  assert.equal(cards.find(card => !card.hidden).querySelector('h2').textContent, 'B')
 })
 
 test('applying an editorial author rejection updates only its photo data and retains the decision', t => {

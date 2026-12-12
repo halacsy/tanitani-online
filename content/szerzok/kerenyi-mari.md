@@ -1,5 +1,6 @@
 ---
 name: Kerényi Mari
+photo: /sites/default/files/kerenyi_mari.jpg
 bio: >-
   A Zöld Kakas Líceum Mentálhigiénés Szakközépiskola egyik alapítója vagyok. Ha
   valaki nekem ezelőtt tizenévvel elmeséli, mennyi macerával jár egy iskola

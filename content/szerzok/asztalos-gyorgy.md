@@ -1,5 +1,6 @@
 ---
 name: Asztalos György
+photo: /sites/default/files/kep200.jpg
 bio: >-
   Matematika‒fizika szakos általános iskolai tanár vagyok. 1986-2017-ig
   különböző iskolákban tanítottam. A budapesti Szent Angéla Általános Iskola és

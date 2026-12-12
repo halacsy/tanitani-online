@@ -1,5 +1,6 @@
 ---
 name: Szeszler Anna
+photo: /sites/default/files/szeszler_anna.jpg
 bio: >-
   Mióta az eszemet tudom, pedagógus akartam lenni. Munkásságom első évtizedében
   tanítóként dolgoztam, majd a pedagógusképzésben a neveléstudomány elméleti
