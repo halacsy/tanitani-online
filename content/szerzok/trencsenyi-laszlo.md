@@ -1,5 +1,6 @@
 ---
 name: Trencsényi László
+photo: /sites/default/files/trencsenyi_portre.jpg
 bio: >-
   Voltam általános iskolai tanár (ama bizonyos Kertész utcában, majd egy palóc
   faluban), aztán voltam az úttörők kulturális életének reformere, innovációs

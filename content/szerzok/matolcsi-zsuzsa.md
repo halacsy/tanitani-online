@@ -1,5 +1,6 @@
 ---
 name: Matolcsi Zsuzsa
+photo: /sites/default/files/mzs.jpg
 bio: >-
   Matematika-angol szakos középiskolai tanárként 5 évig tanítottam a Kürt
   Alapítványi Gimnáziumban és szerveztem önkéntes közösségi tevékenységeket a

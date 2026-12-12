@@ -1,5 +1,6 @@
 ---
 name: Wilhelm Móni
+photo: /sites/default/files/wilhelm_moni_125.jpg
 bio: >-
   Budapesten élek és alkotok. A rajzolást az egykori Kiss János Altábornagy
   Utcai Általános Iskolában szerettem meg. Művészeti tanulmányaimat a Képző- és

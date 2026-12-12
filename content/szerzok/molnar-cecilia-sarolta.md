@@ -1,5 +1,6 @@
 ---
 name: Molnár Cecília Sarolta
+photo: /sites/default/files/mc.jpg
 bio: >-
   Magyartanári és elméleti nyelvészet szakot végeztem az ELTE-n. Már az egyetemi
   éveim alatt bekapcsolódhattam egy alternatív magyartanítási program

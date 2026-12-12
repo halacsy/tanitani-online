@@ -1,5 +1,6 @@
 ---
 name: Lencse Máté
+photo: /sites/default/files/lmate-w250.jpg
 bio: >-
   2004-ben keresnem kellett egy szakot a film mellé. Pedagógiából nem volt
   felvételi, így azt választottam, 2010-ben végeztem végül a PTE-BTK-n. Szóval

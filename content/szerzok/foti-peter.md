@@ -1,5 +1,6 @@
 ---
 name: Fóti Péter
+photo: /sites/default/files/foti_peter_fomunkatars_0.jpg
 bio: >-
   Budapesten születtem 1956-ban. 1990 óta élek Bécsben, feleségemmel és fiammal.
   Fiam születése (1999) után fordultam ismét pedagógiai kérdések felé, folytatva

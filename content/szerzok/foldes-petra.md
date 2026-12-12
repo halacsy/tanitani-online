@@ -1,5 +1,6 @@
 ---
 name: Földes Petra
+photo: /sites/default/files/foldes_p.jpg
 bio: >-
   Tanár vagyok és mentálhigiénikus. Tanítottam az AKG-ban szerencsésebb és a
   Zöld Kakas Líceumban kevésbé szerencsés sorsú gyerekeket, voltam tanárok és

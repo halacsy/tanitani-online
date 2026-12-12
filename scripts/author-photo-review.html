@@ -14,31 +14,49 @@
   .tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 20px 0; }
   .card { border: 1px solid #cbd3df; border-radius: 12px; padding: 22px; margin: 20px 0; background: white; }
   .candidates { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
-  .candidate { width: 240px; border: 2px solid #cbd3df; border-radius: 10px; padding: 12px; overflow-wrap: anywhere; }
+  .candidate { width: 210px; max-width: 100%; box-sizing: border-box; border: 2px solid #cbd3df; border-radius: 10px; padding: 12px; overflow-wrap: anywhere; }
   .candidate:has(input:checked) { border-color: #20548b; background: #edf5ff; }
-  .candidate img { display: block; width: 100%; height: 210px; object-fit: contain; margin: 10px 0; }
-  .choice { cursor: pointer; display: block; } .path { font-size: 12px; color: #526078; }
+  .candidate img { display: block; width: 100%; height: 160px; object-fit: contain; margin: 10px 0; }
+  .choice { cursor: pointer; display: block; } .path { font-size: 12px; color: #526078; overflow-wrap: anywhere; }
   .badge { display: inline-block; padding: 4px 9px; background: #edf2f9; border-radius: 5px; }
+  .picked { display: flex; gap: 24px; align-items: flex-start; margin-top: 16px; }
+  .selected-photo { width: 220px; height: 240px; object-fit: contain; background: #edf2f9; border-radius: 8px; }
+  .picked > div { min-width: 0; } .tools label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  input, select { max-width: 100%; box-sizing: border-box; }
+  .selected-title { font-weight: 700; margin-top: 0; }
+  .reason { color: #526078; }
+  .alternatives { border-top: 1px solid #cbd3df; padding: 16px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  .sources { margin: 12px 0; } .sources summary { font-size: 14px; }
+  .warning { border-left: 3px solid #b76b00; padding-left: 10px; }
+  .totals { display: flex; flex-wrap: wrap; gap: 12px; }
   #notice { min-height: 1.5em; font-weight: 600; } #summary { line-height: 1.8; }
   [hidden] { display: none !important; } :focus-visible { outline: 3px solid #ca7300; outline-offset: 3px; }
-  @media(max-width: 600px) { main { padding: 14px; } .candidate { width: 100%; } }
+  @media(max-width: 600px) { main { padding: 14px; } .candidate { width: 100%; } .picked { flex-direction: column; } }
 </style>
 <main>
   <h1>Szerzői portrék ellenőrzése</h1>
-  <p>Az automatikusan hozzárendelt képeket ellenőrizheted, több képjelölt közül választhatsz.
-    A „Maradjon monogram” lehetőséggel elvetheted a képeket. A forráscikkek és a profilok internetkapcsolattal nyithatók meg.</p>
+  <p>Minden szerzőhöz, akinél volt elérhető képjelölt, választottunk egy portrét: előnyben részesítettük a közelebbi kivágást,
+    egyébként az újabb fájlt. A hozzárendelések a források névadataira támaszkodnak;
+    a képen szereplő személy azonosságát szerkesztőnek kell ellenőriznie.
+    Az alternatívák megnyithatók, a választás felülbírálható. A „Maradjon monogram” lehetőséggel elvetheted a képeket.</p>
   <p>A választás önmagában nem módosítja a webhelyet. A végén kattints a „Döntések letöltése” gombra,
     és a letöltött JSON-fájlt add vissza a projekt gondozójának. Folytatáskor a „Korábbi döntések betöltése” gombbal nyithatod meg.</p>
   <p id="summary"></p>
+  <div class="totals" aria-label="Portrék áttekintése">
+    <button id="with-photo" type="button">Van portré</button>
+    <button id="without-photo" type="button">Nincs portré</button>
+  </div>
   <div class="tools">
     <label>Keresés <input id="search" type="search" placeholder="Szerző neve"></label>
     <label>Állapot <select id="filter">
       <option value="all" selected>Minden szerző</option>
-      <option value="automatic">Automatikusan hozzárendelve</option>
-      <option value="multiple">Több kép közül választandó</option>
-      <option value="missing">Nem találtunk elérhető képet</option>
-      <option value="reviewed">Korábban kiválasztva</option>
-      <option value="rejected">Korábban elvetve</option>
+      <option value="has-photo">Van kiválasztott portré</option>
+      <option value="no-photo">Nincs portré</option>
+      <option value="multiple">Több képjelölt / alternatívák</option>
+      <option value="suggested">Kivágás vagy dátum alapján választva</option>
+      <option value="automatic">Egyetlen képjelölt</option>
+      <option value="reviewed">Szerkesztői választás</option>
     </select></label>
     <button id="download" class="primary" type="button">Döntések letöltése</button>
     <button id="load" type="button">Korábbi döntések betöltése</button>

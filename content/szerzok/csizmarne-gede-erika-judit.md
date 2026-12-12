@@ -1,5 +1,6 @@
 ---
 name: Csizmárné Gede Erika Judit
+photo: /sites/default/files/gede_erika.jpg
 bio: >-
   Tanársegéd vagyok a Semmelweis Egyetem Pető András Karán, továbbá
   óvodapedagógus, köznevelési és felnőttképzési szakember. A Wesley Theológiai

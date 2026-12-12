@@ -126,8 +126,10 @@ forrás, a webhely azonban kizárólag adatminimalizált, publikus exportot hasz
   marad, sosem fabrikálunk helyette szöveget.
 - A szerzői `photo` mező a migrált cikkek névvel jelölt, helyben elérhető
   képeiből és a `content/author-photo-decisions.json` szerkesztői döntéseiből
-  készül. A döntéstárat migrációkor meg kell őrizni. Több képjelölt esetén
-  nincs automatikus választás; a `null` döntés monogramot jelent. Imre
+  készül. A döntéstárat migrációkor meg kell őrizni. Több képjelölt esetén a
+  rögzített közelebbi portrét, ennek hiányában a hiteles dátum alapján újabbat
+  választjuk; a választás módját a `selectionMethods` tárolja. Személyazonosságot
+  nem következtetünk ki a képek összehasonlításából. A `null` döntés monogramot jelent. Imre
   ellenőrzőoldala: `npm run authors:photos`; részletek: `docs/szerzoi-portrek.md`.
 - A részletes rekonstrukciós jegyzőkönyv:
   `docs/database-reconstruction.md`.
