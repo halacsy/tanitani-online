@@ -36,12 +36,10 @@
 </style>
 <main>
   <h1>Szerzői portrék ellenőrzése</h1>
-  <p>Minden szerzőhöz, akinél volt elérhető képjelölt, választottunk egy portrét: előnyben részesítettük a közelebbi kivágást,
-    egyébként az újabb fájlt. A hozzárendelések a források névadataira támaszkodnak;
-    a képen szereplő személy azonosságát szerkesztőnek kell ellenőriznie.
-    Az alternatívák megnyithatók, a választás felülbírálható. A „Maradjon monogram” lehetőséggel elvetheted a képeket.</p>
-  <p>A választás önmagában nem módosítja a webhelyet. A végén kattints a „Döntések letöltése” gombra,
-    és a letöltött JSON-fájlt add vissza a projekt gondozójának. Folytatáskor a „Korábbi döntések betöltése” gombbal nyithatod meg.</p>
+  <p>Csak görgesd át a portrékat, és írd meg, ha valami nem jó: a szerző nevét és azt, hogy mi a gond.
+    Nem kell egyenként jóváhagynod a képeket. Amelyiknél nem jelzel hibát, annál marad a kiválasztott portré.</p>
+  <p>A közelebbi portrét választottuk, egyébként az újabb fájlt. A hozzárendelések a források névadataira támaszkodnak.
+    Az alternatívákat az adott szerzőnél nyithatod meg. A portré nélküli szerzőket külön is megnézheted.</p>
   <p id="summary"></p>
   <div class="totals" aria-label="Portrék áttekintése">
     <button id="with-photo" type="button">Van portré</button>
@@ -58,10 +56,18 @@
       <option value="automatic">Egyetlen képjelölt</option>
       <option value="reviewed">Szerkesztői választás</option>
     </select></label>
-    <button id="download" class="primary" type="button">Döntések letöltése</button>
+  </div>
+  <details>
+    <summary>Ha közvetlenül az oldalon módosítanál</summary>
+    <p>Válassz másik képet vagy monogramot az adott szerzőnél. Csak akkor kell fájlt letöltened,
+      ha itt módosítottál: a „Döntések letöltése” gombbal mentett fájlt add vissza a projekt gondozójának.
+      A böngészős választás önmagában nem módosítja a webhelyet.</p>
+    <div class="tools">
+    <button id="download" type="button">Döntések letöltése</button>
     <button id="load" type="button">Korábbi döntések betöltése</button>
     <input id="import" type="file" accept=".json,application/json" hidden>
-  </div>
+    </div>
+  </details>
   <p id="notice" role="status" aria-live="polite"></p>
   <p id="visible-count"></p>
   <div id="authors"></div>

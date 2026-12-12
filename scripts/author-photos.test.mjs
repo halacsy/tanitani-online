@@ -131,6 +131,9 @@ test('portable review supports searching, filtering, choosing, rejection, export
   const event = type => new window.Event(type, { bubbles: true })
   const cards = [...document.querySelectorAll('.card')]
   assert.equal(cards.length, 2)
+  assert.doesNotMatch(document.querySelector('main').textContent, /Ezt jóváhagyom/)
+  assert.match(document.querySelector('main').textContent, /Nem kell egyenként jóváhagynod/)
+  assert.equal(storage.size, 0, 'browsing needs no approval or saved decision')
   assert.equal(document.getElementById('with-photo').textContent, 'Van portré: 1')
   assert.equal(document.getElementById('without-photo').textContent, 'Nincs portré: 1')
   assert.equal(document.querySelector('h2 a').href, 'http://localhost:3001/szerzok/b')
