@@ -42,8 +42,10 @@ a külön HTML-fájlban a production webhelyre vezetnek.
 Imre külön láthatja a portréval rendelkező és a portré nélküli szerzőket;
 a számlálók és szűrők az aktuális választásokat követik. Minden kiválasztott
 kép elöl, a választás indokával jelenik meg, a többi kép az „Alternatívák”
-részen nyitható meg. Imre névre kereshet és állapot szerint szűrhet. A kép melletti választóval
-jóváhagyhat egy automatikus találatot, választhat több kép közül, vagy a
+részen nyitható meg. Imrének elég átgörgetnie a listát, és megírnia a hibás
+hozzárendeléseket a szerző nevével és a probléma leírásával. Nincs képenkénti
+jóváhagyás: a nem kifogásolt választások maradnak. Névre kereshet és állapot
+szerint szűrhet. Ha közvetlenül módosítana, választhat több kép közül, vagy a
 „Maradjon monogram” lehetőséggel elvetheti a képeket. A böngésző megpróbálja
 helyben megőrizni a döntéseket, de az átadáshoz a „Döntések letöltése” gombbal
 kell menteni. A letöltött JSON később ugyanazon az ellenőrzőoldalon vissza is
@@ -51,7 +53,7 @@ tölthető. Újragenerált jelentéshez a korábbi JSON-t kell betölteni; az ú
 forrásból már nem igazolható választás hibát jelez.
 
 A letöltött fájl az explicit döntéseket és a még felül nem bírált gépi
-választások indokait is tartalmazza. A jóváhagyott vagy megváltoztatott
+választások indokait is tartalmazza. A megváltoztatott
 választás szerkesztői döntéssé válik. A változatlan egyképes automatikus
 találatok a forrásból újraszámíthatók. Az indokok importáláskor is
 ellenőrzöttek; hiányzó döntés nem töröl korábbi választást vagy indokot.

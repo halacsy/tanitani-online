@@ -128,7 +128,7 @@
       sources(candidate, box)
       boxes.push({ candidate, box })
     }
-    radioChoice(null, 'Maradjon monogram', card)
+    radioChoice(null, 'Maradjon monogram', alternatives)
     const noAlternatives = element('p', 'Nincs másik képjelölt.', card, 'path')
     cards.push({ row, card, badge, picked, reason, alternatives, alternativeTitle, noAlternatives, boxes, rendered: undefined })
   }
@@ -155,17 +155,14 @@
           element('p', 'Kiválasztott portré', info, 'selected-title')
           element('p', photo, info, 'path')
           sources(candidate, info)
-          const approve = element('button', 'Ezt jóváhagyom', info)
-          approve.type = 'button'
-          approve.addEventListener('click', () => choose(row, photo))
         }
         entry.rendered = photo
       }
       for (const { candidate, box } of boxes) box.hidden = candidate.src === photo
       const count = boxes.filter(({ box }) => !box.hidden).length
-      alternatives.hidden = count === 0
+      alternatives.hidden = !photo && count === 0
       noAlternatives.hidden = count > 0 || !photo
-      alternativeTitle.textContent = `Alternatívák (${count}) – képek és források`
+      alternativeTitle.textContent = `Másik képet választanék / maradjon monogram · Alternatívák (${count})`
     }
     $('with-photo').textContent = `Van portré: ${withPhoto}`
     $('without-photo').textContent = `Nincs portré: ${rows.length - withPhoto}`
